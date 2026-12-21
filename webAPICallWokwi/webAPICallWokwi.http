@@ -1,0 +1,6 @@
+@webAPICallWokwi_HostAddress = http://localhost:5202
+
+GET {{webAPICallWokwi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
