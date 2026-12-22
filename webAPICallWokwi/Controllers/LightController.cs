@@ -1,48 +1,52 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using webAPICallWokwi.Models;
 
 namespace webAPICallWokwi.Controllers
 {
 	[ApiController]
 	[Route("api/light")]
-	public class LightController : ControllerBase
+	public class LightController(LightState lights) : ControllerBase
 	{
-		private static string _activeLight = "off";
-
 		[HttpGet("state")]
 		[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-		public ContentResult GetState()
+		public async Task<ActionResult<responseModel>> GetState()
 		{
-			return Content(Volatile.Read(ref _activeLight), "text/plain");
+			return Ok(new responseModel
+			{
+				sendSuccess = true,
+				currentLight = await lights.ReadAsync(),
+				message = "燈號讀取成功"
+			});
 		}
 
-		[HttpPut("green")]
-		public IActionResult Green()
+		/// <summary>
+		/// 驗證並設定三色燈狀態
+		/// </summary>
+		/// <param name="model"></param>
+		/// <returns></returns>
+		[HttpPut("SetThisLight")]
+		[LightInputValidation]
+		public async Task<ActionResult<responseModel>> SetLight([FromBody] InputModel model)
 		{
-			return SetLight("green");
-		}
+			string? state = model.light?.Trim().ToLowerInvariant();
+			if (state is null || !Enum.IsDefined(typeof(Enums.colorEnum), state))
+			{
+				return BadRequest(new responseModel
+				{
+					sendSuccess = false,
+					currentLight = lights.ActiveLight,
+					message = "燈號設定失敗",
+					errorMessage = "light 必須是 red、yellow、green 或 off。"
+				});
+			}
 
-		[HttpPut("yellow")]
-		public IActionResult Yellow()
-		{
-			return SetLight("yellow");
-		}
-
-		[HttpPut("red")]
-		public IActionResult Red()
-		{
-			return SetLight("red");
-		}
-
-		[HttpPut("off")]
-		public IActionResult Off()
-		{
-			return SetLight("off");
-		}
-
-		private IActionResult SetLight(string state)
-		{
-			Volatile.Write(ref _activeLight, state);
-			return Ok(new { state });
+			await lights.SetAsync(state);
+			return Ok(new responseModel
+			{
+				sendSuccess = true,
+				currentLight = state,
+				message = "燈號設定成功"
+			});
 		}
 	}
 }

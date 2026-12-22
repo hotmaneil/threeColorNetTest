@@ -1,4 +1,5 @@
 ﻿using NModbus;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 
 namespace ModbusTcpDemo
@@ -56,6 +57,8 @@ namespace ModbusTcpDemo
 			}
 		}
 
+		private sealed record LightResponse(bool SendSuccess, string? CurrentLight);
+
 		private static readonly HttpClient LightApi = new()
 		{
 			BaseAddress = new Uri("http://localhost:5202/api/light/"),
@@ -77,7 +80,9 @@ namespace ModbusTcpDemo
 
 			if (!isOn)
 			{
-				string current = await LightApi.GetStringAsync("state");
+				var result = await LightApi.GetFromJsonAsync<LightResponse>("state");
+				if (result is not { SendSuccess: true, CurrentLight: string current })
+					throw new InvalidDataException("Invalid light state response.");
 				if (!string.Equals(current.Trim(), color, StringComparison.OrdinalIgnoreCase))
 					return;
 			}
